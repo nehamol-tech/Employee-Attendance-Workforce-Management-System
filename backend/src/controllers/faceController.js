@@ -5,6 +5,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const { publicUrl } = require("../middleware/upload");
 const comprefaceService = require("../services/comprefaceService");
 const { signFaceToken, FACE_TOKEN_TTL_SECONDS } = require("../utils/faceToken");
+const { classifyVerificationFailure } = require("../services/faceVerificationPolicy");
 
 // TEMPORARY diagnostic support for the "No face detected" investigation --
 // covers BOTH punch-in/out verification (verifyFace) and one-time
@@ -143,9 +144,23 @@ const verifyFace = asyncHandler(async (req, res) => {
     preserveOrDeleteFailedPhoto(req.file, "compreface-empty-result", employee.employeeCode);
     throw new ApiError(422, "No face detected. Make sure your face is clearly visible and try again.");
   }
-  if (result.subject !== employee.employeeCode || !result.matchesThreshold) {
+  const failure = classifyVerificationFailure(result, employee.employeeCode);
+  if (failure) {
     fs.unlink(req.file.path, () => {});
-    throw new ApiError(401, "Face not recognized. Try again in better lighting, facing the camera directly.");
+    if (FACE_DEBUG) {
+      // Never the photo/embedding -- just which subject CompreFace actually
+      // matched and the numeric score, so a wrong-subject rejection is
+      // distinguishable from a below-threshold one after the fact.
+      console.log(`[face-debug] verify rejected (${failure.reason})`, JSON.stringify({ employeeCode: employee.employeeCode, ...failure }));
+    }
+    // Same rejection either way (identity mismatch OR below-threshold both
+    // fail verification) -- only the message differs, so it stops blaming
+    // "lighting" for a wrong-subject match, which lighting can't cause.
+    const message =
+      failure.reason === "wrong-subject"
+        ? "Face not recognized. Please try again, making sure only your face is in view."
+        : "Face not recognized clearly enough. Try again in good, even lighting, facing the camera directly.";
+    throw new ApiError(401, message);
   }
 
   // Verified -- this photo becomes the actual punch's selfie (same audit

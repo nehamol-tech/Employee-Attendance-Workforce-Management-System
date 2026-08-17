@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "node scripts/testEngine.js && node scripts/testLunchEngine.js && node scripts/testLateCalculation.js && node scripts/testLateMinutesBackfill.js && node scripts/testImageNormalize.js"
+    "test": "node scripts/testEngine.js && node scripts/testLunchEngine.js && node scripts/testLateCalculation.js && node scripts/testLateMinutesBackfill.js && node scripts/testImageNormalize.js && node scripts/testFaceVerificationPolicy.js"
   },
   "keywords": [],
   "author": "",
