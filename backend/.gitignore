@@ -1,0 +1,16 @@
+node_modules
+
+# Secrets -- real DB credentials and JWT signing key live here, never commit.
+.env
+
+# Logs
+*.log
+
+# Uploaded photos (selfies, odometer, bills) -- user-generated content, not source.
+src/uploads
+
+# Preserved failed face-recognition photos (FACE_DEBUG=true) -- real employee
+# selfies from failed attempts, never source, never committed.
+src/debug
+
+.DS_Store

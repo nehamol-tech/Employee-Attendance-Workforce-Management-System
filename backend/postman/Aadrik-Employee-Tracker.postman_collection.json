@@ -1,0 +1,512 @@
+{
+  "info": {
+    "name": "Aadrik Employee Tracker",
+    "description": "Attendance + fuel tracking API. Run scripts/seed.js first to get real employeeCode/PIN values. Login requests auto-save their token into the {{token}} collection variable via a Tests script -- log in as admin or as an employee, whichever role the next request needs, right before running it.\n\nFile-upload requests (punch-in/out, fuel) need you to manually attach a photo in the form-data body each time you run them -- Postman collections can't pre-fill file fields.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "token", "value": "" },
+    { "key": "employeeId", "value": "" },
+    { "key": "vehicleId", "value": "" },
+    { "key": "leaveId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Admin Register (one-time bootstrap)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/admin/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"setupCode\": \"change_me_admin_setup_code\",\n  \"name\": \"Admin\",\n  \"phone\": \"9000000000\",\n  \"pin\": \"9999\"\n}"
+            },
+            "description": "Only needed if you didn't use scripts/seed.js. setupCode must match ADMIN_SETUP_CODE in .env."
+          }
+        },
+        {
+          "name": "Login (employee or admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.token) {",
+                  "  pm.collectionVariables.set('token', body.token);",
+                  "  console.log('Saved token for', body.employee.employeeCode);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employeeCode\": \"AADRIK-001\",\n  \"pin\": \"REPLACE_WITH_PIN_FROM_SEED_OUTPUT\",\n  \"deviceId\": \"postman-test-device\",\n  \"deviceModel\": \"Postman\"\n}"
+            },
+            "description": "First login binds this deviceId to the account permanently. Use a different deviceId per employee if testing multiple accounts, and see Employees > Reset Device if you need to re-bind."
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Employees (admin)",
+      "item": [
+        {
+          "name": "Create Employee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.employee) { pm.collectionVariables.set('employeeId', body.employee.id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/employees",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Employee\",\n  \"phone\": \"9111111111\"\n}"
+            },
+            "description": "Admin token required. Response includes firstLoginCredentials.pin -- shown once."
+          }
+        },
+        {
+          "name": "List Employees",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/employees"
+          }
+        },
+        {
+          "name": "Get Employee",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/employees/{{employeeId}}"
+          }
+        },
+        {
+          "name": "Update Employee",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/employees/{{employeeId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"active\"\n}" }
+          }
+        },
+        {
+          "name": "Reset Device Binding",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/employees/{{employeeId}}/reset-device"
+          }
+        },
+        {
+          "name": "Reset PIN",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/employees/{{employeeId}}/reset-pin"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vehicles (admin)",
+      "item": [
+        {
+          "name": "Create Vehicle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.vehicle) { pm.collectionVariables.set('vehicleId', body.vehicle._id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/vehicles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleNumber\": \"MH12ZZ0000\",\n  \"type\": \"bike\",\n  \"tankCapacityLitres\": 15\n}"
+            }
+          }
+        },
+        {
+          "name": "List Vehicles",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/vehicles"
+          }
+        },
+        {
+          "name": "Update Vehicle",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/vehicles/{{vehicleId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"assignedTo\": \"{{employeeId}}\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Attendance",
+      "item": [
+        {
+          "name": "Punch In",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/attendance/punch-in",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "lat", "value": "19.0760", "type": "text" },
+                { "key": "lng", "value": "72.8777", "type": "text" },
+                { "key": "accuracy", "value": "12", "type": "text" },
+                { "key": "odometerReading", "value": "10000", "type": "text" },
+                { "key": "odometerSource", "value": "photo", "type": "text" },
+                { "key": "selfie", "type": "file", "src": [] },
+                { "key": "odometerPhoto", "type": "file", "src": [] }
+              ]
+            },
+            "description": "Attach real image files to 'selfie' and 'odometerPhoto' before sending -- Postman won't pre-fill these."
+          }
+        },
+        {
+          "name": "Punch Out",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/attendance/punch-out",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "lat", "value": "19.0760", "type": "text" },
+                { "key": "lng", "value": "72.8777", "type": "text" },
+                { "key": "accuracy", "value": "12", "type": "text" },
+                { "key": "odometerReading", "value": "10040", "type": "text" },
+                { "key": "odometerSource", "value": "photo", "type": "text" },
+                { "key": "selfie", "type": "file", "src": [] },
+                { "key": "odometerPhoto", "type": "file", "src": [] }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Today",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/attendance/today"
+          }
+        },
+        {
+          "name": "History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/attendance/history?from=2026-07-01&to=2026-07-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["attendance", "history"],
+              "query": [
+                { "key": "from", "value": "2026-07-01" },
+                { "key": "to", "value": "2026-07-31" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leave & Permission",
+      "item": [
+        {
+          "name": "Apply Leave",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.leave) { pm.collectionVariables.set('leaveId', body.leave._id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/leave",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"leave\",\n  \"leaveCategory\": \"paid\",\n  \"fromDate\": \"2026-07-28\",\n  \"toDate\": \"2026-07-28\",\n  \"reason\": \"Family function\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Apply Permission",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/leave",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"permission\",\n  \"date\": \"2026-07-25\",\n  \"fromTime\": \"14:00\",\n  \"toTime\": \"16:00\",\n  \"reason\": \"Bank work\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Leave/Permission",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/leave"
+          }
+        },
+        {
+          "name": "Review (approve/reject) -- admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/leave/{{leaveId}}/review",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"approved\",\n  \"reviewNote\": \"OK\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fuel",
+      "item": [
+        {
+          "name": "Create Fuel Entry",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/fuel",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "odometerReading", "value": "10100", "type": "text" },
+                { "key": "odometerSource", "value": "photo", "type": "text" },
+                { "key": "ocrReading", "value": "10100", "type": "text" },
+                { "key": "litres", "value": "5", "type": "text" },
+                { "key": "ratePerLitre", "value": "100", "type": "text" },
+                { "key": "amount", "value": "500", "type": "text" },
+                { "key": "billNumber", "value": "BILL-0001", "type": "text" },
+                { "key": "odometerPhoto", "type": "file", "src": [] },
+                { "key": "billPhoto", "type": "file", "src": [] }
+              ]
+            },
+            "description": "Employee must have an assignedVehicle (set via Vehicles > Update Vehicle) before this works."
+          }
+        },
+        {
+          "name": "List Fuel Entries",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/fuel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Location",
+      "item": [
+        {
+          "name": "Live Update (single ping, called every ~10 min on shift)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/location/update",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lat\": 19.0760,\n  \"lng\": 72.8777,\n  \"accuracy\": 15,\n  \"battery\": 82\n}"
+            },
+            "description": "Updates the employee's lastLocation cache (read by admin's Live Locations map) AND appends to LocationPing history (read by Route History). timestamp is optional -- defaults to server-received time."
+          }
+        },
+        {
+          "name": "Live Locations -- admin (current position of every employee)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/location/live"
+          }
+        },
+        {
+          "name": "Submit Ping Batch (offline queue flush)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/location",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pings\": [\n    { \"lat\": 19.0760, \"lng\": 72.8777, \"accuracy\": 15, \"timestamp\": \"2026-07-24T09:30:00.000Z\" },\n    { \"lat\": 19.0770, \"lng\": 72.8790, \"accuracy\": 15, \"timestamp\": \"2026-07-24T09:40:00.000Z\" }\n  ]\n}"
+            },
+            "description": "For pings the app queued locally while offline and is now flushing as a batch. Also accepts a single {lat,lng,timestamp} body (no 'pings' wrapper)."
+          }
+        },
+        {
+          "name": "Route History (day's trail for one employee)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/location?from=2026-07-24T00:00:00.000Z&to=2026-07-24T23:59:59.000Z",
+              "host": ["{{baseUrl}}"],
+              "path": ["location"],
+              "query": [
+                { "key": "from", "value": "2026-07-24T00:00:00.000Z" },
+                { "key": "to", "value": "2026-07-24T23:59:59.000Z" },
+                { "key": "employee", "value": "{{employeeId}}", "disabled": true, "description": "admin only -- omit to get your own" }
+              ]
+            },
+            "description": "Ordered pings (ascending time) for the date range -- draw these as a polyline to show the route the employee took."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Holidays (admin)",
+      "item": [
+        {
+          "name": "Create Holiday",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/holidays",
+            "body": { "mode": "raw", "raw": "{\n  \"date\": \"2026-08-15\",\n  \"name\": \"Independence Day\"\n}" }
+          }
+        },
+        {
+          "name": "List Holidays",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/holidays"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Employee Monthly Report",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/reports/employee?year=2026&month=7",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "employee"],
+              "query": [
+                { "key": "year", "value": "2026" },
+                { "key": "month", "value": "7" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Fleet Monthly Report -- admin",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/reports/fleet?year=2026&month=7",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "fleet"],
+              "query": [
+                { "key": "year", "value": "2026" },
+                { "key": "month", "value": "7" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Fuel Summary -- admin",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/reports/fuel-summary?year=2026&month=7",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "fuel-summary"],
+              "query": [
+                { "key": "year", "value": "2026" },
+                { "key": "month", "value": "7" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

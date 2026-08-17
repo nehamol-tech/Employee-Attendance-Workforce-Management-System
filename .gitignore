@@ -1,0 +1,18 @@
+node_modules/
+.env
+.env.local
+backend/src/uploads/*
+!backend/src/uploads/.gitkeep
+backend/scripts/seed-output.json
+*.log
+.DS_Store
+build/
+dist/
+.expo/
+
+# Local machine-specific tool config, not project source.
+.claude/settings.local.json
+
+# Third-party binary (Cloudflare Tunnel client) -- not source, not
+# cross-platform, downloadable directly from Cloudflare when needed.
+cloudflared.exe
